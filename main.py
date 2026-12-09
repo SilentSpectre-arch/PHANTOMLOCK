@@ -122,6 +122,7 @@ def install_hook():
 
 root = tk.Tk()
 root.title("WRAITH")
+root.wm_attributes("-toolwindow", True)
 root.configure(bg="black")
 root.attributes("-fullscreen", True)
 root.attributes("-topmost", True)
