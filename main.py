@@ -116,7 +116,7 @@ def install_hook():
     )
     if not hook:
         err = ctypes.get_last_error()
-        print(f"نصب هوک ناموفق بود، کد خطا: {err}")
+        print(f"Failed Install Hook {err}")
         return None
     return hook
 
@@ -180,7 +180,7 @@ root.bind("<Alt-F4>", lambda e: "break")
 
 hook_handle = install_hook()
 if not hook_handle:
-    print("هشدار: هوک نصب نشد، کلیدهای ترکیبی ممکن است مسدود نشوند")
+    print("Failed Install Hook")
 
 def keep_focus():
     try:
