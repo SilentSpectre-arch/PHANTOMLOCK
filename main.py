@@ -20,28 +20,61 @@ class KBDLLHOOKSTRUCT(ctypes.Structure):
 
 HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
+# BLOCKED_VK = {
+#     0x5B,  
+#     0x5C,  
+#     0x09,  
+#     0x1B, 
+# }
+
+# def low_level_keyboard_proc(nCode, wParam, lParam):
+#     if nCode == 0: 
+#         kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+#         vk = kb.vkCode
+
+#         if vk in BLOCKED_VK:
+#             if vk in (0x5B, 0x5C):
+#                 return 1 
+#             if vk == 0x09:
+#                 if user32.GetAsyncKeyState(0x12) & 0x8000:  # VK_MENU (Alt)
+#                     return 1
+#             if vk == 0x1B:
+#                 if (user32.GetAsyncKeyState(0x11) & 0x8000 and
+#                     user32.GetAsyncKeyState(0x10) & 0x8000):  # VK_CONTROL, VK_SHIFT
+#                     return 1
+
+#     return user32.CallNextHookEx(None, nCode, wParam, lParam)
+
 BLOCKED_VK = {
-    0x5B,  
-    0x5C,  
-    0x09,  
-    0x1B, 
+    0x5B, 0x5C,   
+    0x09,          
+    0x1B,          
+    0x73,          
+    0x4C,          
 }
 
 def low_level_keyboard_proc(nCode, wParam, lParam):
-    if nCode == 0: 
+    if nCode == 0:
         kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
         vk = kb.vkCode
 
-        if vk in BLOCKED_VK:
-            if vk in (0x5B, 0x5C):
-                return 1 
-            if vk == 0x09:
-                if user32.GetAsyncKeyState(0x12) & 0x8000:  # VK_MENU (Alt)
-                    return 1
-            if vk == 0x1B:
-                if (user32.GetAsyncKeyState(0x11) & 0x8000 and
-                    user32.GetAsyncKeyState(0x10) & 0x8000):  # VK_CONTROL, VK_SHIFT
-                    return 1
+        if vk == 0x73 and (user32.GetAsyncKeyState(0x12) & 0x8000):
+            return 1
+
+        if vk == 0x4C:
+            if (user32.GetAsyncKeyState(0x5B) & 0x8000) or (user32.GetAsyncKeyState(0x5C) & 0x8000):
+                return 1
+
+        if vk == 0x1B:
+            if (user32.GetAsyncKeyState(0x11) & 0x8000) or (user32.GetAsyncKeyState(0x10) & 0x8000):
+                return 1
+
+        if vk in (0x5B, 0x5C):
+            return 1
+
+        if vk == 0x09:
+            if user32.GetAsyncKeyState(0x12) & 0x8000:
+                return 1
 
     return user32.CallNextHookEx(None, nCode, wParam, lParam)
 
