@@ -80,6 +80,33 @@ def low_level_keyboard_proc(nCode, wParam, lParam):
 
 hook_proc_ref = HOOKPROC(low_level_keyboard_proc)
 
+WH_MOUSE_LL = 14
+
+class MSLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("pt", wintypes.POINT),
+        ("mouseData", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))
+    ]
+
+MOUSEPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+def low_level_mouse_proc(nCode, wParam, lParam):
+    if nCode == 0:
+        return 1  
+    return user32.CallNextHookEx(None, nCode, wParam, lParam)
+
+mouse_proc_ref = MOUSEPROC(low_level_mouse_proc)
+
+def install_mouse_hook():
+    hook = user32.SetWindowsHookExW(
+        WH_MOUSE_LL, mouse_proc_ref,
+        kernel32.GetModuleHandleW(None), 0
+    )
+    return hook
+
 def install_hook():
     hook = user32.SetWindowsHookExW(
         WH_KEYBOARD_LL,
