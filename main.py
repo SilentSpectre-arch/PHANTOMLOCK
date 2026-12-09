@@ -1,29 +1,76 @@
-import tkinter as tk
 import ctypes
 from ctypes import wintypes
-
+import tkinter as tk
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
+kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+WH_KEYBOARD_LL = 13
+WM_KEYDOWN = 0x0100
+WM_SYSKEYDOWN = 0x0104
+
+class KBDLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("vkCode", wintypes.DWORD),
+        ("scanCode", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))
+    ]
+
+HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+BLOCKED_VK = {
+    0x5B,  
+    0x5C,  
+    0x09,  
+    0x1B, 
+}
+
+def low_level_keyboard_proc(nCode, wParam, lParam):
+    if nCode == 0: 
+        kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+        vk = kb.vkCode
+
+        if vk in BLOCKED_VK:
+            if vk in (0x5B, 0x5C):
+                return 1 
+            if vk == 0x09:
+                if user32.GetAsyncKeyState(0x12) & 0x8000:  # VK_MENU (Alt)
+                    return 1
+            if vk == 0x1B:
+                if (user32.GetAsyncKeyState(0x11) & 0x8000 and
+                    user32.GetAsyncKeyState(0x10) & 0x8000):  # VK_CONTROL, VK_SHIFT
+                    return 1
+
+    return user32.CallNextHookEx(None, nCode, wParam, lParam)
+
+hook_proc_ref = HOOKPROC(low_level_keyboard_proc)
+
+def install_hook():
+    hook = user32.SetWindowsHookExW(
+        WH_KEYBOARD_LL,
+        hook_proc_ref,
+        kernel32.GetModuleHandleW(None),
+        0
+    )
+    if not hook:
+        err = ctypes.get_last_error()
+        print(f"نصب هوک ناموفق بود، کد خطا: {err}")
+        return None
+    return hook
 
 root = tk.Tk()
 root.title("WRAITH")
 root.configure(bg="black")
 root.attributes("-fullscreen", True)
 root.attributes("-topmost", True)
-
-# Prevent normal close
 root.protocol("WM_DELETE_WINDOW", lambda: None)
 
-terminal = tk.Text(
-    root,
-    bg="#050505",
-    fg="#00ff41",
-    insertbackground="#00ff41",
-    font=("Courier New", 15),
-    relief="flat",
-    borderwidth=0,
-    wrap="word",
-)
+terminal = tk.Text(root, bg="#050505", fg="#00ff41",
+                   insertbackground="#00ff41",
+                   font=("Courier New", 15),
+                   relief="flat", borderwidth=0, wrap="word")
 terminal.pack(fill="both", expand=True, padx=35, pady=35)
 terminal.config(state="disabled")
 
@@ -36,12 +83,6 @@ message = r"""
 
           Hack Baby
 ================================================
-
-
-
-================================================
-                    Crying......
-================================================
 """
 
 def display():
@@ -49,62 +90,38 @@ def display():
     terminal.insert("end", message)
     terminal.config(state="disabled")
 
-
 display()
 
-# ---- INPUT CAPTURE STATE ----
 typed_buffer = ""
 EXIT_WORD = "hello"
-
 
 def on_key(event):
     global typed_buffer
     char = event.char
-
     if char and char.isprintable():
         typed_buffer += char.lower()
-
-        terminal.config(state="normal")
-        terminal.insert("end", "")  
-        terminal.see("end")
-        terminal.config(state="disabled")
-
         if len(typed_buffer) > len(EXIT_WORD):
             typed_buffer = typed_buffer[-len(EXIT_WORD):]
-
         if typed_buffer == EXIT_WORD:
             unlock_and_exit()
-
     return "break"
 
-
 def unlock_and_exit():
+    if hook_handle:
+        user32.UnhookWindowsHookEx(hook_handle)
     terminal.config(state="normal")
     terminal.insert("end", "\n\n[+] Exit phrase detected. Unlocking...\n")
     terminal.see("end")
     terminal.config(state="disabled")
     root.after(400, root.destroy)
 
-
 root.bind("<Key>", on_key)
 root.bind("<Alt-F4>", lambda e: "break")
-root.bind("<Escape>", lambda e: "break")
 
-# ---- LOCK: grab all input to this window ----
-def activate_lock():
-    try:
-        root.grab_set_global()
-    except Exception:
-        try:
-            root.grab_set()
-        except Exception:
-            pass
-    root.focus_force()
+hook_handle = install_hook()
+if not hook_handle:
+    print("هشدار: هوک نصب نشد، کلیدهای ترکیبی ممکن است مسدود نشوند")
 
-
-root.after(800, activate_lock)
-
-# Keep window focused & on top
 def keep_focus():
     try:
         root.focus_force()
@@ -114,7 +131,8 @@ def keep_focus():
         pass
     root.after(500, keep_focus)
 
-
 keep_focus()
-
 root.mainloop()
+
+if hook_handle:
+    user32.UnhookWindowsHookEx(hook_handle)
