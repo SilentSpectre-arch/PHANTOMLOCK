@@ -1,4 +1,4 @@
-![PhantomLock](Logo.png)
+![PhantomLock]()
 
 # PhantomLock
 
